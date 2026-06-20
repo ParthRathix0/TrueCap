@@ -1,5 +1,5 @@
 import { sha256 } from "@noble/hashes/sha2";
-import { bytesToHex } from "@noble/hashes/utils";
+import { bytesToHex, utf8ToBytes } from "@noble/hashes/utils";
 import type { CaptureMetadata, Hex } from "./types.js";
 
 /** SHA-256 of `bytes`, formatted as `0x` + 64 lowercase hex chars. */
@@ -31,5 +31,5 @@ function sortDeep(v: unknown): unknown {
 
 /** sha256 over the canonical JSON of the capture metadata. */
 export function metadataHash(meta: CaptureMetadata): Hex {
-  return sha256Hex(new TextEncoder().encode(canonicalJSONStringify(meta)));
+  return sha256Hex(utf8ToBytes(canonicalJSONStringify(meta)));
 }
