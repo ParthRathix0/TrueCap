@@ -303,3 +303,37 @@ Acceptance: upload a file at `/capture`; within ~30s `/verify/:id` shows `anchor
 
 ## 12. Out of scope / Phase 2
 MV3 extension (native capture + device attestation → `native` tier), multi-aggregator, payments/quota, accounts, richer media models on 0G Compute.
+
+---
+
+## 13. Addendum — reconciled 0G config (2026-06-20)
+
+After the spec was approved, the user supplied a `.env` template with 0G values **confirmed live
+2026-06-17**. These supersede the assumptions in §5/§6/§8 above where they differ. The architecture
+is unchanged; only concrete 0G endpoints/SDKs/env-var names are pinned here.
+
+- **Chain ID is `16602`** for 0G Galileo Testnet (not 16601 as an earlier source suggested). It is a
+  config value (`ZEROG_CHAIN_ID`); local-first uses `31337`. *If a future check shows 16601, it is a
+  one-line env change — nothing in the code hard-codes it.*
+- **Env var names** follow the user's template: `OG_ENABLED`, `LOCAL_RPC_URL`/`LOCAL_CHAIN_ID`,
+  `DEPLOYER_PRIVATE_KEY` (deploys + owner/aggregator + anchor signer + storage payer),
+  `ZEROG_RPC_URL`/`ZEROG_CHAIN_ID`, `ZEROG_STORAGE_INDEXER_URL`/`ZEROG_STORAGE_RPC_URL`, `STORE_BLOB`,
+  `COMPUTE_ENABLED`, `ZEROG_COMPUTE_MODEL`, `ZEROG_COMPUTE_BASE_URL`, `ZEROG_COMPUTE_API_KEY`,
+  `COMPUTE_PRIVATE_KEY`, `TEE_PROVIDER_ADDRESS`, `TEE_SIGNER_ADDRESS`, `TRUECAP_CONTRACT_ADDRESS`,
+  `PORT`, `DATABASE_URL`, `BATCH_INTERVAL_MS`, `BATCH_MAX_SIZE`, `NEXT_PUBLIC_*`. Canonical list lives
+  in `.env.example`. This replaces the illustrative names in §8 (`RPC_URL`, `CHAIN_ID`,
+  `ANCHOR_PRIVATE_KEY`, `OG_STORAGE_INDEXER`, `COMPUTE_PROVIDER`).
+- **`OgComputeSniffer` uses the Router path as primary** (supersedes the broker-SDK flow in §6.4):
+  OpenAI-compatible client pointed at `ZEROG_COMPUTE_BASE_URL` with `ZEROG_COMPUTE_API_KEY`, model
+  `ZEROG_COMPUTE_MODEL` (`qwen2.5-omni`). It sends the locally-extracted signals as a structured prompt
+  and parses a strict-JSON verdict. **TEE attestation** is verified against `TEE_SIGNER_ADDRESS`
+  (ecrecover of the provider's teeSigner signature, provider addressed by `TEE_PROVIDER_ADDRESS`); only
+  then is `teeVerified=true`. The optional Direct-SDK path uses `@0gfoundation/0g-compute-ts-sdk` with
+  `COMPUTE_PRIVATE_KEY`. Any failure falls back to `LocalHeuristicSniffer` (never blocks notarization).
+- **`SnifferResult` gains honest provenance fields**: `provider: "local" | "og-compute-router" |
+  "og-compute-sdk"` and `teeVerified: boolean` (the canonical metadata preimage in §6.3 uses
+  `{ verdict, scores, modelId, teeVerified }`).
+- **Storage SDK package**: use `@0gfoundation/0g-ts-sdk` (the current org; `@0glabs/0g-ts-sdk` is the
+  legacy mirror). Exact package + version pinned at install time in the plan.
+- **`qwen2.5-omni` is multimodal**; v1 still sends text signals for determinism across models. Passing
+  the image directly is a documented later enhancement.
