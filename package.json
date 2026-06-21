@@ -11,5 +11,14 @@
     "test:core": "pnpm --filter @truecap/core test",
     "test:contracts": "pnpm --filter truecap-contracts test",
     "test:backend": "pnpm --filter truecap-backend test"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "better-sqlite3",
+      "sharp",
+      "esbuild",
+      "keccak",
+      "secp256k1"
+    ]
   }
 }
