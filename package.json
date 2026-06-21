@@ -10,7 +10,14 @@
     "test": "pnpm -r test",
     "test:core": "pnpm --filter @truecap/core test",
     "test:contracts": "pnpm --filter truecap-contracts test",
-    "test:backend": "pnpm --filter truecap-backend test"
+    "test:backend": "pnpm --filter truecap-backend test",
+    "test:web": "pnpm --filter truecap-web test",
+    "chain": "pnpm --filter truecap-contracts node",
+    "deploy:local": "pnpm --filter truecap-contracts deploy:local",
+    "deploy:galileo": "pnpm --filter truecap-contracts deploy:galileo",
+    "dev:backend": "pnpm --filter truecap-backend dev",
+    "dev:web": "pnpm --filter truecap-web dev",
+    "e2e:local": "pnpm --filter truecap-backend exec tsx scripts/e2e-local.ts"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
