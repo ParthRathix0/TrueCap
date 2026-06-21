@@ -38,6 +38,8 @@ contracts/deployments/localhost.json
 *.db
 *.db-journal
 .next/
+next-env.d.ts
+*.tsbuildinfo
 
 
 handover.md
