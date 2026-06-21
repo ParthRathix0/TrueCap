@@ -1,0 +1,186 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Loader2, Link2, ExternalLink } from "lucide-react";
+import { getReceipt, type Receipt } from "@/lib/api";
+import { verifyOnChain, receiptToOnChainArgs, chainConfig } from "@/lib/chain";
+import { TierSeal, VerifyStamp, VerdictTag } from "@/components/Badge";
+
+type OnChain =
+  | { state: "idle" }
+  | { state: "checking" }
+  | { state: "ok"; ts: number; rpcUrl: string; contractAddress: string }
+  | { state: "fail" }
+  | { state: "error"; msg: string };
+
+export function Verifier({ id }: { id: string }) {
+  const [receipt, setReceipt] = useState<Receipt | null>(null);
+  const [error, setError] = useState<string>("");
+  const [onchain, setOnchain] = useState<OnChain>({ state: "idle" });
+
+  useEffect(() => {
+    let alive = true;
+    let timer: ReturnType<typeof setTimeout>;
+    async function tick() {
+      try {
+        const r = await getReceipt(id);
+        if (!alive) return;
+        setReceipt(r);
+        if (r.status !== "anchored") timer = setTimeout(tick, 4000);
+      } catch (e) {
+        if (alive) setError((e as Error).message);
+      }
+    }
+    tick();
+    return () => {
+      alive = false;
+      clearTimeout(timer);
+    };
+  }, [id]);
+
+  async function runOnChain() {
+    if (!receipt) return;
+    const args = receiptToOnChainArgs(receipt);
+    if (!args) return;
+    setOnchain({ state: "checking" });
+    try {
+      const res = await verifyOnChain(args);
+      setOnchain(res.ok ? { state: "ok", ts: res.ts, rpcUrl: res.rpcUrl, contractAddress: res.contractAddress } : { state: "fail" });
+    } catch (e) {
+      setOnchain({ state: "error", msg: (e as Error).message });
+    }
+  }
+
+  if (error) {
+    return (
+      <div className="receipt p-6">
+        <div className="font-display text-lg font-bold">Receipt not found</div>
+        <p className="mt-2 font-mono text-sm text-ink-soft">{error}</p>
+        <p className="mt-1 font-body text-sm text-ink-soft">Check the id, or the capture may still be propagating.</p>
+      </div>
+    );
+  }
+
+  if (!receipt) {
+    return (
+      <div className="flex items-center gap-2 font-mono text-sm text-ink-soft">
+        <Loader2 className="h-4 w-4 animate-spin" /> loading receipt…
+      </div>
+    );
+  }
+
+  const anchored = receipt.status === "anchored";
+
+  return (
+    <div className="receipt animate-feed p-6">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <div className="font-display text-lg font-bold">TrueCap receipt</div>
+          <div className="eyebrow break-all">{receipt.id}</div>
+        </div>
+        <VerdictTag verdict={receipt.sniffer.verdict} teeVerified={receipt.sniffer.teeVerified} />
+      </div>
+
+      <hr className="dash-rule my-4" />
+
+      <dl className="space-y-2">
+        <Line k="content sha-256" v={receipt.contentHash} />
+        <Line k="metadata sha-256" v={receipt.metadataHash} />
+        {receipt.leaf && <Line k="leaf" v={receipt.leaf} />}
+        {anchored && receipt.merkleRoot && <Line k="merkle root" v={receipt.merkleRoot} />}
+        {anchored && <Line k="batch" v={`#${receipt.batchId}  ·  leaf index ${receipt.merkleIndex}`} />}
+        {anchored && receipt.txHash && <Line k="anchor tx" v={receipt.txHash} />}
+        {anchored && receipt.anchoredAt && <Line k="anchored at" v={`block ts ${receipt.anchoredAt}`} />}
+        <Line k="kind" v={receipt.kind} />
+      </dl>
+
+      <hr className="dash-rule my-4" />
+
+      <Scores scores={receipt.sniffer.scores} />
+
+      <hr className="dash-rule my-4" />
+
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <TierSeal tier={receipt.tier} />
+        <div className="text-right">
+          {!anchored && <VerifyStamp state="pending" />}
+          {anchored && onchain.state === "idle" && (
+            <button className="btn btn-primary" onClick={runOnChain} type="button">
+              <Link2 className="h-4 w-4" /> Verify on-chain
+            </button>
+          )}
+          {onchain.state === "checking" && (
+            <span className="inline-flex items-center gap-2 font-mono text-xs uppercase tracking-[0.2em] text-ink-soft">
+              <Loader2 className="h-4 w-4 animate-spin" /> reading chain…
+            </span>
+          )}
+          {onchain.state === "ok" && <VerifyStamp state="verified" />}
+          {onchain.state === "fail" && <VerifyStamp state="flagged" label="Proof failed" />}
+          {onchain.state === "error" && (
+            <span className="block max-w-[16rem] font-mono text-xs text-flag">{onchain.msg}</span>
+          )}
+        </div>
+      </div>
+
+      {onchain.state === "ok" && (
+        <p className="mt-4 font-body text-xs text-ink-soft">
+          Confirmed directly against the contract at{" "}
+          <code className="font-mono">{shorten(onchain.contractAddress)}</code> via{" "}
+          <code className="font-mono">{onchain.rpcUrl}</code> — no trust in TrueCap&apos;s server.
+        </p>
+      )}
+
+      {anchored && onchain.state === "idle" && !chainConfig().contractAddress && (
+        <p className="mt-3 flex items-center gap-1 font-mono text-xs text-ink-soft">
+          <ExternalLink className="h-3.5 w-3.5" /> set NEXT_PUBLIC_CONTRACT_ADDRESS to enable the trustless check.
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Scores({ scores }: { scores: Record<string, number> }) {
+  const labels: Record<string, string> = {
+    diffusion: "AI-generated",
+    voiceClone: "voice clone",
+    screenRecapture: "photo-of-screen",
+    textEdit: "edited",
+  };
+  return (
+    <div>
+      <div className="eyebrow mb-2">tamper sniffer</div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {Object.entries(labels).map(([key, label]) => {
+          const v = Math.max(0, Math.min(1, Number(scores?.[key] ?? 0)));
+          return (
+            <div key={key} className="flex items-center gap-2">
+              <span className="w-28 shrink-0 font-mono text-[0.68rem] uppercase tracking-[0.1em] text-ink-soft">
+                {label}
+              </span>
+              <span className="h-1.5 flex-1 rounded-full bg-ink/10">
+                <span
+                  className="block h-full rounded-full"
+                  style={{ width: `${v * 100}%`, background: v > 0.6 ? "#C2381B" : "#0B6E4F" }}
+                />
+              </span>
+              <span className="w-8 text-right font-mono text-[0.68rem] text-ink-soft">{v.toFixed(2)}</span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function Line({ k, v }: { k: string; v: string }) {
+  return (
+    <div className="flex items-baseline justify-between gap-4">
+      <dt className="eyebrow shrink-0">{k}</dt>
+      <dd className="hash text-right text-ink">{v}</dd>
+    </div>
+  );
+}
+
+function shorten(a: string) {
+  return a.length > 12 ? `${a.slice(0, 6)}…${a.slice(-4)}` : a;
+}
