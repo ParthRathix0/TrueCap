@@ -11,6 +11,7 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@0gfoundation/0g-ts-sdk": "^1.2.8",
     "@truecap/core": "workspace:*",
     "better-sqlite3": "^11.3.0",
     "cors": "^2.8.5",
