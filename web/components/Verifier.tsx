@@ -94,6 +94,19 @@ export function Verifier({ id }: { id: string }) {
         <Line k="kind" v={receipt.kind} />
       </dl>
 
+      {receipt.url && (
+        <>
+          <hr className="dash-rule my-4" />
+          <div>
+            <div className="eyebrow mb-2">captured from · native</div>
+            <dl className="space-y-2">
+              <Line k="page url" v={receipt.url} />
+              {receipt.title ? <Line k="page title" v={receipt.title} /> : null}
+            </dl>
+          </div>
+        </>
+      )}
+
       <hr className="dash-rule my-4" />
 
       <Scores scores={receipt.sniffer.scores} />
@@ -121,6 +134,14 @@ export function Verifier({ id }: { id: string }) {
           )}
         </div>
       </div>
+
+      {(receipt.attested || receipt.tier === "native") && (
+        <p className="mt-4 font-body text-xs text-ink-soft">
+          <span className="font-mono uppercase tracking-[0.1em] text-seal">extension-attested</span> — signed by a
+          TrueCap extension instance at capture time, binding the page URL + time to these exact bytes. Strong
+          provenance, not a hardware root of trust.
+        </p>
+      )}
 
       {onchain.state === "ok" && (
         <p className="mt-4 font-body text-xs text-ink-soft">

@@ -1,13 +1,12 @@
 import { describe, it, expect } from "vitest";
 import * as ed from "@noble/ed25519";
-import { bytesToHex } from "@noble/hashes/utils";
 import { attestationStatement } from "@truecap/core";
 import { verifyAttestation } from "../src/services/attestation.js";
 
 async function signed() {
   const priv = ed.utils.randomPrivateKey();
   const pub = await ed.getPublicKeyAsync(priv);
-  const extensionPubKey = bytesToHex(pub);
+  const extensionPubKey = Buffer.from(pub).toString("hex");
   const base = {
     contentHash: ("0x" + "a".repeat(64)) as `0x${string}`,
     url: "https://example.com/page",

@@ -8,7 +8,7 @@ export default defineManifest({
   action: { default_popup: "src/popup/popup.html", default_title: "TrueCap" },
   background: { service_worker: "src/background.ts", type: "module" },
   options_page: "src/options/options.html",
-  permissions: ["activeTab", "tabs", "contextMenus", "scripting", "storage", "notifications"],
+  permissions: ["activeTab", "tabs", "contextMenus", "storage", "notifications"],
   // <all_urls> lets the service worker fetch right-clicked image bytes across
   // origins (bypassing page CORS). Narrow this before any public release.
   host_permissions: ["http://localhost:8080/*", "<all_urls>"],

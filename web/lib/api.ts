@@ -30,6 +30,10 @@ export interface Receipt {
   txHash?: string;
   anchoredAt?: number;
   createdAt: number;
+  // Phase 2 (native tier) provenance
+  url?: string | null;
+  title?: string | null;
+  attested?: boolean;
 }
 
 export async function notarize(file: File, meta: Record<string, unknown>): Promise<NotarizeResponse> {
