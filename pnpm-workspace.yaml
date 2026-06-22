@@ -3,3 +3,4 @@ packages:
   - "contracts"
   - "backend"
   - "web"
+  - "extension"

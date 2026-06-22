@@ -17,6 +17,8 @@
     "deploy:galileo": "pnpm --filter truecap-contracts deploy:galileo",
     "dev:backend": "pnpm --filter truecap-backend dev",
     "dev:web": "pnpm --filter truecap-web dev",
+    "dev:ext": "pnpm --filter truecap-extension dev",
+    "build:ext": "pnpm --filter truecap-extension build",
     "e2e:local": "pnpm --filter truecap-backend exec tsx scripts/e2e-local.ts"
   },
   "pnpm": {

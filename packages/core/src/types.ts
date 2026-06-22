@@ -28,6 +28,10 @@ export interface SnifferResult {
 /**
  * The exact object whose canonical JSON is hashed into `metadataHash`.
  * Keep this minimal and deterministic — transient sniffer signals are excluded.
+ *
+ * Phase 2: the `native` (extension) tier binds provenance fields into the hash
+ * (and thus the on-chain leaf). They are optional so imported captures produce
+ * byte-identical metadata to Phase 1 (JSON.stringify drops undefined keys).
  */
 export interface CaptureMetadata {
   kind: CaptureKind;
@@ -42,4 +46,12 @@ export interface CaptureMetadata {
     modelId: string;
     teeVerified: boolean;
   };
+  /** Page the capture came from (native tier only). */
+  url?: string;
+  /** Page/tab title at capture time (native tier only). */
+  title?: string;
+  /** Ed25519 public key of the signing extension instance (native tier only). */
+  extensionPubKey?: string;
+  /** True only when a valid extension signature was verified (native tier only). */
+  attested?: boolean;
 }

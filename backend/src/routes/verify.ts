@@ -15,6 +15,10 @@ interface CaptureRow {
   batch_id: number | null;
   merkle_index: number | null;
   tx_hash: string | null;
+  // Phase 2 (native tier)
+  source_url: string | null;
+  source_title: string | null;
+  attested: number | null;
 }
 
 interface BatchRow {
@@ -34,6 +38,12 @@ export function makeVerifyRouter(deps: RouteDeps): Router {
     if (!row) return res.status(404).json({ error: "not found" });
 
     const sniffer = JSON.parse(row.sniffer_result || "{}");
+    const provenance = {
+      url: row.source_url,
+      title: row.source_title,
+      attested: row.attested === 1,
+    };
+
     if (row.batch_id === null) {
       return res.json({
         id: row.id,
@@ -43,6 +53,7 @@ export function makeVerifyRouter(deps: RouteDeps): Router {
         kind: row.kind,
         tier: row.trust_tier,
         sniffer,
+        ...provenance,
         createdAt: row.created_at,
       });
     }
@@ -59,6 +70,7 @@ export function makeVerifyRouter(deps: RouteDeps): Router {
       kind: row.kind,
       tier: row.trust_tier,
       sniffer,
+      ...provenance,
       batchId: row.batch_id,
       merkleIndex: row.merkle_index,
       merkleRoot: batch.merkle_root,

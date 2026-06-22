@@ -11,7 +11,11 @@ const MetaSchema = z.object({
   source: z.enum(["native", "imported"]).default("imported"),
   capturedAt: z.number().optional(),
   perceptualHash: z.string().nullable().optional(),
-  deviceAttestation: z.string().optional(), // reserved for Phase 2 (native tier)
+  // ---- Phase 2 (native tier): extension-signed attestation ----
+  url: z.string().optional(),
+  title: z.string().optional(),
+  extensionPubKey: z.string().optional(),
+  deviceAttestation: z.string().optional(),
 });
 
 export interface RouteDeps {
@@ -35,6 +39,10 @@ export function makeNotarizeRouter(deps: RouteDeps): Router {
           source: meta.source,
           capturedAt: meta.capturedAt,
           perceptualHash: meta.perceptualHash ?? null,
+          url: meta.url,
+          title: meta.title,
+          extensionPubKey: meta.extensionPubKey,
+          deviceAttestation: meta.deviceAttestation,
         },
         adapters: deps.adapters,
         cfg: deps.cfg,

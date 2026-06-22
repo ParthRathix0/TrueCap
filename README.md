@@ -104,3 +104,9 @@ web/             Next.js capture + verify UI (trustless on-chain re-check)
 
 Phase 1 (core) complete and runnable. Phase 2: an MV3 browser extension for native,
 device-attested captures (the `native` trust tier), which reuses `/api/notarize`.
+
+## Phase 2 — Native tier (browser extension)
+
+An MV3 browser extension captures bytes directly from the live browser, signs them with a
+per-install Ed25519 key, and notarizes them to earn the strongest `native` trust tier.
+See [`extension/README.md`](extension/README.md) for full details.

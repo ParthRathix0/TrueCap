@@ -45,5 +45,21 @@ export function initDb(path: string): DB {
     CREATE INDEX IF NOT EXISTS idx_captures_batch ON captures(batch_id);
     CREATE INDEX IF NOT EXISTS idx_captures_hash  ON captures(content_hash);
   `);
+
+  // Phase 2 (native tier) — idempotent migrations so existing dev DBs upgrade
+  // in place. SQLite has no "ADD COLUMN IF NOT EXISTS", so we swallow the
+  // duplicate-column error.
+  for (const col of [
+    "ALTER TABLE captures ADD COLUMN source_url TEXT",
+    "ALTER TABLE captures ADD COLUMN source_title TEXT",
+    "ALTER TABLE captures ADD COLUMN attested INTEGER", // 0/1, null for imported
+  ]) {
+    try {
+      db.exec(col);
+    } catch (e) {
+      if (!String((e as Error).message).includes("duplicate column")) throw e;
+    }
+  }
+
   return db;
 }
