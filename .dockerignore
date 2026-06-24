@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.next
+**/.turbo
+.git
+.env
+*.log
+**/data
+*.db
+*.db-journal
+extension/dist
+web/.next
+contracts/artifacts
+contracts/cache
+contracts/typechain-types

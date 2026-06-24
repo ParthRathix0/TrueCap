@@ -1,6 +1,14 @@
-import { sha256Hex } from "@truecap/core";
+import { sha256 } from "@noble/hashes/sha2";
+import { bytesToHex } from "@noble/hashes/utils";
 
-export { sha256Hex };
+/**
+ * SHA-256 as `0x` + 64 hex. Byte-identical to `@truecap/core` and the backend
+ * (same @noble/hashes call), so file-match comparisons agree across the stack.
+ * Inlined so the web app has no workspace dependency — it deploys to Vercel standalone.
+ */
+export function sha256Hex(bytes: Uint8Array): `0x${string}` {
+  return ("0x" + bytesToHex(sha256(bytes))) as `0x${string}`;
+}
 
 /** SHA-256 of a File/Blob, as 0x-hex (matches the server's content hash). */
 export async function hashFile(file: File | Blob): Promise<`0x${string}`> {
