@@ -1,112 +1,118 @@
-# TrueCap
+# TrueCap — Cryptographic Receipts for Real Life
 
-**Cryptographic receipts for real life.** Make screenshots, voice notes, and chat logs
-tamper-evident by anchoring Merkle roots of their content hashes on **0G Chain**, with the
-encrypted originals on **0G Storage** and an AI tamper verdict from **0G Compute**.
+> Make screenshots, voice notes, and chat logs **tamper‑evident**. Every capture gets a
+> cryptographic receipt anchored on **0G Chain**, with its encrypted original on **0G Storage**
+> and an AI tamper verdict from **0G Compute**. Anyone can verify — no account, no trust in us.
 
-- The idea: [Idea.md](Idea.md)
-- Design spec: [docs/superpowers/specs/2026-06-20-truecap-design.md](docs/superpowers/specs/2026-06-20-truecap-design.md)
-- Build plan: [docs/superpowers/plans/2026-06-21-truecap-phase1.md](docs/superpowers/plans/2026-06-21-truecap-phase1.md)
+- **App (UI):** https://truecap-0g.vercel.app
+- **API:** https://truecap-api-production.up.railway.app
+- **Contract:** `0x63510d487EF6a1CFe2A838b925fCbc771cc32E98` on **0G Galileo testnet** (chain `16602`)
 
-Runs **local-first** (no credentials, no funds); flips to the 0G Galileo testnet by configuration.
+---
+
+## The problem
+
+Screenshots and recordings decide disputes, claims, moderation cases, and news — yet they're
+trivially faked, and generative AI makes "pics or it didn't happen" meaningless. There's no cheap,
+universal way to prove a file **existed at a point in time** and **hasn't been altered since**,
+without handing the content to a trusted company.
+
+## The idea
+
+TrueCap turns any capture into a **cryptographic receipt**. At capture time we fingerprint the
+content (SHA‑256) and anchor that fingerprint on a public chain. Later, **anyone** can check a file
+against its receipt and get a yes/no answer plus the exact notarization time. The chain only ever
+sees a hash — **privacy by default**.
+
+```
+capture ─▶ SHA-256 + tamper-sniff ─▶ encrypt ─▶ 0G Storage
+                                           │
+        many captures ─▶ Merkle tree ─▶ anchor ROOT on 0G Chain (every ~30s)
+                                           │
+   anyone ◀─ yes/no + timestamp ◀─ check Merkle proof against the on-chain root
+```
+
+## Built on 0G
+
+| 0G layer | How TrueCap uses it |
+|---|---|
+| **0G Chain** | `TrueCapAnchor.sol` anchors Merkle roots of batched content hashes. Verification is a read‑only `verifyInclusion(...)` call — fully **trustless**, no backend required. |
+| **0G Storage** | Holds the **encrypted originals** and the public **batch manifests** (`0g://…`) that let anyone reconstruct the Merkle tree and re‑derive any proof. |
+| **0G Compute** | The **tamper sniffer**: local forensic signals (entropy, JPEG‑ELA, perceptual hash, EXIF) are sent to a TEE model on the 0G Compute **Router** for an explainable verdict; falls back to a local heuristic so notarization never blocks. |
+
+## Features
+
+- **One Merkle root per batch** — thousands of receipts cost a single transaction; the chain never sees an individual fingerprint.
+- **Trustless verification** — the web app re‑checks inclusion **directly against the contract** over a public RPC. No trust in TrueCap's servers.
+- **"Is this the real file?"** — drop any file on a receipt page; it's hashed **in your browser** and compared to the receipt. An edited or re‑saved file is provably rejected.
+- **Tamper sniffer** — every capture gets a verdict (clean / suspicious / fake) with explainable scores.
+- **Trust tiers** — `imported` (user‑supplied) vs **`native`** (captured by the TrueCap **browser extension**, which **Ed25519‑signs** each capture so the backend can prove provenance before granting the tier).
+- **Encrypted at rest** — originals are encrypted (ChaCha20‑Poly1305); the one‑time key is shown to the user and never stored. Verification needs only hashes, not the key.
 
 ## Architecture
 
 ```
-@truecap/core ── hashing · canonical metadata · OZ Merkle (one source of truth)
-      │                used by ↓                          matches ↓
-   backend (Express)                               contracts (TrueCapAnchor.sol)
-   notarize → sniff → encrypt → store              anchorBatch() / verifyInclusion()
-   → batch (30s) → anchor root on chain
-      │ adapters: storage · sniffer · chain (local ⇄ 0G by config)
-   web (Next.js): /capture issues receipts, /verify re-checks inclusion
-   trustlessly against the chain via a public RPC.
+packages/core ── hashing · canonical metadata · OZ Merkle · Ed25519 attestation (one source of truth)
+   │ used by ↓                         matches ↓                       used by ↓
+contracts/ TrueCapAnchor.sol     backend/ (Express + worker)      extension/ (MV3)
+ anchorBatch · verifyInclusion   notarize → sniff → encrypt →      capture → sign → notarize
+                                 store → 30s batch → anchor
+                                   │ adapters: storage · sniffer · chain (0G by config)
+web/ (Next.js) ── capture + verify UI, trustless on-chain re-check, in-browser file match
 ```
 
-Storage, sniffer, and chain sit behind swappable adapters; 0G SDKs are lazy-imported so
-local-first never loads them. Encryption is ChaCha20-Poly1305 (Node `crypto`); a fresh key
-per capture is returned once to the user and never persisted.
+Storage / sniffer / chain sit behind swappable adapters; the same code runs **local‑first**
+(Hardhat + filesystem + heuristic, zero credentials) or against **0G** by configuration.
 
-## Requirements
+## Repository layout
 
-- **Node ≥ 20** (see `.nvmrc`) and **pnpm**.
-- `cp .env.example .env` — it runs in local-first mode with zero edits.
-
-```bash
-pnpm install
+```
+packages/core/   shared hashing, OZ Merkle, attestation — the crypto source of truth
+contracts/       Hardhat: TrueCapAnchor.sol + tests (incl. JS↔Solidity cross-proof) + deploy
+backend/         Express API, adapters (storage/chain/sniffer), batch worker, SQLite
+web/             Next.js capture + verify UI (deployed to Vercel)
+extension/       MV3 browser extension — native, Ed25519-attested captures
+docs/DESIGN.md   design + key decisions ·  DEPLOY.md  production runbook ·  Idea.md  the concept
 ```
 
 ## Run locally (no credentials)
 
-Four terminals (or use the root scripts):
+Requires **Node ≥ 20** (see `.nvmrc`) and **pnpm**.
 
 ```bash
-# 1) local chain (chainId 31337)
-pnpm chain
+pnpm install
+cp .env.example .env                 # runs local-first as-is
 
-# 2) deploy the contract (writes contracts/deployments/localhost.json)
-pnpm deploy:local
-
-# 3) API + batch worker on :8080
-pnpm dev:backend          # tip: BATCH_INTERVAL_MS=3000 pnpm dev:backend  for a faster demo
-
-# 4) web UI on :3000  (point the browser verify at the local chain + contract)
-NEXT_PUBLIC_CONTRACT_ADDRESS=0x5FbDB2315678afecb367f032d93F642f64180aa3 \
-NEXT_PUBLIC_RPC_URL=http://127.0.0.1:8545 \
-pnpm dev:web
+pnpm chain                           # terminal A: local Hardhat chain
+pnpm deploy:local                    # writes contracts/deployments/localhost.json
+pnpm dev:backend                     # terminal B: API + batch worker
+pnpm dev:web                         # terminal C: UI on http://localhost:3000
 ```
 
-Open http://localhost:3000 → **Capture** a file → within ~30s the receipt shows **anchored** →
-**Verify on-chain** confirms inclusion directly against the contract.
+Capture a file → within ~30s the receipt shows **anchored** → **Verify on‑chain** returns ok →
+drop the same file into **"Is this the real file?"** → **Authentic**.
 
-Headless smoke of the whole pipeline (notarize → anchor → verifyInclusion):
-
-```bash
-pnpm e2e:local            # requires chain + backend running; prints VERIFIED ok=true
-```
-
-## Go to the 0G Galileo testnet
-
-```bash
-# in .env:
-OG_ENABLED=true
-DEPLOYER_PRIVATE_KEY=0x...        # fund via https://faucet.0g.ai
-# optional real TEE tamper sniffer (0G Compute Router):
-COMPUTE_ENABLED=true
-ZEROG_COMPUTE_API_KEY=sk-...      # from https://pc.0g.ai
-
-pnpm deploy:galileo               # writes contracts/deployments/galileo.json
-pnpm dev:backend
-```
-
-To upload encrypted blobs/manifests to real 0G Storage, install the SDK in the backend:
-`pnpm --filter truecap-backend add @0gfoundation/0g-ts-sdk`.
+To target **0G testnet** instead, set `OG_ENABLED=true` + a funded `DEPLOYER_PRIVATE_KEY` and run
+`pnpm deploy:galileo`. Full production deploy (Vercel + Railway) is in **[DEPLOY.md](DEPLOY.md)**.
 
 ## Tests
 
 ```bash
-pnpm -r test     # core (10) + contracts (5) + backend (25) + web (3)
+pnpm -r test     # 51 tests — core 13 · contracts 5 · backend 29 · web 3 · extension 1
 ```
 
-The contract suite includes a **cross-language test**: a Merkle proof built in JS by
-`@truecap/core` verifies inside Solidity — the guarantee that off-chain and on-chain agree.
+The contract suite includes a **cross‑language test**: a Merkle proof built in JS by `@truecap/core`
+verifies inside Solidity — the guarantee that off‑chain and on‑chain agree.
 
-## Layout
+## Tech stack
 
-```
-packages/core/   shared hashing + OZ Merkle (the crypto source of truth)
-contracts/       Hardhat: TrueCapAnchor.sol + tests + deploy
-backend/         Express API, adapters, sniffer, batch worker, SQLite
-web/             Next.js capture + verify UI (trustless on-chain re-check)
-```
+TypeScript · Solidity 0.8.24 + OpenZeppelin · Hardhat · ethers v6 · `@openzeppelin/merkle-tree` ·
+`@noble/hashes` / `@noble/ed25519` · Express + better‑sqlite3 + sharp · Next.js 14 + Tailwind ·
+`@0gfoundation/0g-ts-sdk` (0G Storage) · 0G Compute Router (OpenAI‑compatible).
 
-## Status
+## Links
 
-Phase 1 (core) complete and runnable. Phase 2: an MV3 browser extension for native,
-device-attested captures (the `native` trust tier), which reuses `/api/notarize`.
-
-## Phase 2 — Native tier (browser extension)
-
-An MV3 browser extension captures bytes directly from the live browser, signs them with a
-per-install Ed25519 key, and notarizes them to earn the strongest `native` trust tier.
-See [`extension/README.md`](extension/README.md) for full details.
+- **Concept:** [Idea.md](Idea.md)
+- **Design & decisions:** [docs/DESIGN.md](docs/DESIGN.md)
+- **Deploy runbook:** [DEPLOY.md](DEPLOY.md)
+- **Browser extension:** [extension/README.md](extension/README.md)

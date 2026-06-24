@@ -107,4 +107,4 @@ Not every capture is equally trustworthy, and TrueCap is honest about it. Each r
 ---
 
 *This file is the **idea**. The end-to-end technical design and build plan live in*
-[docs/superpowers/specs/2026-06-20-truecap-design.md](docs/superpowers/specs/2026-06-20-truecap-design.md).
+[docs/DESIGN.md](docs/DESIGN.md).
