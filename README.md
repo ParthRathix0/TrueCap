@@ -93,7 +93,7 @@ Capture a file → within ~30s the receipt shows **anchored** → **Verify on‑
 drop the same file into **"Is this the real file?"** → **Authentic**.
 
 To target **0G testnet** instead, set `OG_ENABLED=true` + a funded `DEPLOYER_PRIVATE_KEY` and run
-`pnpm deploy:galileo`. Full production deploy (Vercel + Railway) is in **[DEPLOY.md](DEPLOY.md)**.
+`pnpm deploy:galileo`. Full production deploy (Vercel + Railway) is in **[DEPLOY.md](https://github.com/ParthRathix0/TrueCap/blob/master/DEPLOY.md)**.
 
 ## Tests
 
@@ -112,7 +112,7 @@ TypeScript · Solidity 0.8.24 + OpenZeppelin · Hardhat · ethers v6 · `@openze
 
 ## Links
 
-- **Concept:** [Idea.md](Idea.md)
-- **Design & decisions:** [docs/DESIGN.md](docs/DESIGN.md)
-- **Deploy runbook:** [DEPLOY.md](DEPLOY.md)
-- **Browser extension:** [extension/README.md](extension/README.md)
+- **Concept:** [Idea.md](https://github.com/ParthRathix0/TrueCap/blob/master/Idea.md)
+- **Design & decisions:** [docs/DESIGN.md](https://github.com/ParthRathix0/TrueCap/blob/master/docs/DESIGN.md)
+- **Deploy runbook:** [DEPLOY.md](https://github.com/ParthRathix0/TrueCap/blob/master/DEPLOY.md)
+- **Browser extension:** [extension/README.md](https://github.com/ParthRathix0/TrueCap/blob/master/extension/README.md)
